@@ -4,6 +4,11 @@
   "description": "Manages and injects the Pixi environment into the full VS Code window context.",
   "icon": "assets/pixi-logo.png",
   "publisher": "jfchenier",
+  "brand": {
+    "prefix": "pixi",
+    "label": "Pixi",
+    "outputChannel": "Pixi"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/jfchenier/vscode-pixi-environment-manager.git"

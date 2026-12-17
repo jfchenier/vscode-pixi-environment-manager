@@ -5,6 +5,7 @@ import * as assert from 'assert';
 
 
 const proxyquire = require('proxyquire').noCallThru();
+import { brandId } from '../../brand';
 
 suite('Command Visibility Context Test Suite', () => {
 
@@ -90,7 +91,7 @@ suite('Command Visibility Context Test Suite', () => {
     test('Initial Context: No .pixi folder -> pixi.hasPixiDirectory = false', () => {
         new EnvironmentManager(new MockPixiManager(), { subscriptions: [], workspaceState: { get: () => undefined, update: () => Promise.resolve() } }, undefined);
 
-        const setContextCall = recordedCommands.find(c => c.key === 'pixi.hasPixiDirectory');
+        const setContextCall = recordedCommands.find(c => c.key === brandId('hasPixiDirectory'));
         assert.ok(setContextCall, 'Should update pixi.hasPixiDirectory context');
         assert.strictEqual(setContextCall!.value, false, 'Should be false when folder is missing');
     });
@@ -102,7 +103,7 @@ suite('Command Visibility Context Test Suite', () => {
             workspaceState: { get: () => undefined, update: () => Promise.resolve() }
         }, undefined);
 
-        const setContextCall = recordedCommands.find(c => c.key === 'pixi.hasPixiDirectory');
+        const setContextCall = recordedCommands.find(c => c.key === brandId('hasPixiDirectory'));
         assert.ok(setContextCall, 'Should update pixi.hasPixiDirectory context');
         assert.strictEqual(setContextCall!.value, true, 'Should be true when folder exists');
     });
@@ -132,7 +133,7 @@ suite('Command Visibility Context Test Suite', () => {
 
         await envManager.activate(true); // Silent activate default
 
-        const activeCall = recordedCommands.find(c => c.key === 'pixi.isEnvironmentActive');
+        const activeCall = recordedCommands.find(c => c.key === brandId('isEnvironmentActive'));
         assert.ok(activeCall, 'Should set pixi.isEnvironmentActive');
         assert.strictEqual(activeCall!.value, true, 'Should be active after activation');
     });
@@ -149,7 +150,7 @@ suite('Command Visibility Context Test Suite', () => {
 
         await envManager.deactivate(true);
 
-        const activeCall = recordedCommands.find(c => c.key === 'pixi.isEnvironmentActive');
+        const activeCall = recordedCommands.find(c => c.key === brandId('isEnvironmentActive'));
         assert.ok(activeCall, 'Should set pixi.isEnvironmentActive');
         assert.strictEqual(activeCall!.value, false, 'Should be inactive after deactivation');
     });
@@ -170,7 +171,7 @@ suite('Command Visibility Context Test Suite', () => {
         // Wait for the async check in constructor to settle.
         await new Promise(r => setTimeout(r, 10)); // Yield
 
-        let installCall = recordedCommands.find(c => c.key === 'pixi.isPixiInstalled');
+        let installCall = recordedCommands.find(c => c.key === brandId('isPixiInstalled'));
         assert.ok(installCall, 'Should set pixi.isPixiInstalled');
         assert.strictEqual(installCall?.value, false, 'Should be false initially');
 
@@ -181,7 +182,7 @@ suite('Command Visibility Context Test Suite', () => {
 
         await new Promise(r => setTimeout(r, 10)); // Yield
 
-        installCall = recordedCommands.find(c => c.key === 'pixi.isPixiInstalled');
+        installCall = recordedCommands.find(c => c.key === brandId('isPixiInstalled'));
         assert.ok(installCall, 'Should set pixi.isPixiInstalled');
         assert.strictEqual(installCall?.value, true, 'Should be true after install');
     });

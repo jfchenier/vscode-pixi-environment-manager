@@ -22,6 +22,7 @@ const { EnvironmentManager } = proxyquire('../../environment', {
 });
 
 import { PixiManager } from '../../pixi';
+import { brand } from '../../brand';
 
 class MockPixiManager extends PixiManager {
     public override async isPixiInstalled(): Promise<boolean> {
@@ -62,7 +63,7 @@ suite('Ghost Environment Reproduction Suite', () => {
         const originalGetConfig = vscode.workspace.getConfiguration;
         // @ts-expect-error: Mock implementation
         vscode.workspace.getConfiguration = (section: string) => {
-            if (section === 'pixi') {
+            if (section === brand.prefix) {
                 return {
                     get: (key: string, def?: any) => {
                         if (key === 'defaultEnvironment') { return 'default'; }

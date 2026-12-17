@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
+import { brand } from '../brand';
 
 export class ScriptGenerator {
     private _outputChannel: vscode.OutputChannel | undefined;
@@ -243,7 +244,7 @@ if ! command -v pixi &> /dev/null; then
 fi
 
 # 2. Activate
-echo "Activating Pixi Environment..."
+echo "Activating ${brand.label} Environment..."
 if [ -f "activate.sh" ]; then
     source activate.sh
 else

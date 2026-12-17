@@ -16,6 +16,7 @@ const { EnvironmentManager } = proxyquire('../../environment', {
 });
 
 import { PixiManager } from '../../pixi';
+import { brandId } from '../../brand';
 
 class MockPixiManager extends PixiManager {
     public override async isPixiInstalled(): Promise<boolean> {
@@ -57,7 +58,7 @@ suite('Terminal Variables Test Suite', () => {
             workspaceState: {
                 get: (key: string) => {
                     // Simulate cached environment to load
-                    if (key === 'pixi.cachedEnv') {
+                    if (key === brandId('cachedEnv')) {
                         return {
                             envName: 'env',
                             envVars: {
