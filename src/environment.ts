@@ -6,7 +6,7 @@ import { ScriptGenerator } from './features/scripts';
 import { OfflineManager } from './features/offline';
 import { IPixiEnvironmentManager } from './interfaces';
 import { parsePixiJson } from './pixiJson';
-import { brand, brandId } from './brand';
+import { brand, brandId, brandStateKey } from './brand';
 
 export class EnvironmentManager implements IPixiEnvironmentManager {
     private _pixiManager: PixiManager;
@@ -18,7 +18,13 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
     // True when the last `pixi info --json` call failed, as opposed to listing no environments.
     private _environmentDiscoveryFailed = false;
     private static readonly envStateKey = 'pixiSelectedEnvironment';
-    private static readonly cachedEnvKey = brandId('cachedEnv');
+    /** Variables of the last activated environment, applied at the next start before activation runs. */
+    public static readonly cachedEnvKey = brandStateKey('cachedEnv');
+    /**
+     * The extension host's environment before any activation. Activations start from it, so that the variables
+     * of an earlier or cached activation are not applied twice (PATH would grow at every start).
+     */
+    private readonly _baseEnv: NodeJS.ProcessEnv = { ...process.env };
     public isUpdating = false;
     private isChecking = false;
 
@@ -69,6 +75,10 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
         }
     }
 
+    public getBaseEnvironment(): NodeJS.ProcessEnv {
+        return { ...this._baseEnv };
+    }
+
     public async exec(command: string, options?: any): Promise<{ stdout: string, stderr: string }> {
         return this._exec(command, options);
     }
@@ -104,6 +114,11 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
         this._statusBarItem.show();
     }
 
+
+    /** Whether the environment's directory exists under .pixi/envs, so cached variables still point somewhere. */
+    private isEnvironmentInstalled(workspaceRoot: string | undefined, envName: string): boolean {
+        return !!workspaceRoot && fs.existsSync(path.join(workspaceRoot, '.pixi', 'envs', envName));
+    }
 
     public getWorkspaceFolderURI(): vscode.Uri | undefined {
         return vscode.workspace.workspaceFolders?.[0]?.uri;
@@ -295,10 +310,13 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
             }
 
             // --- CACHE VARS ---
-            if (silent && currentEnv === offlineName) {
+            // At startup, apply the variables cached by the last activation of this environment right away, so
+            // that extensions starting in parallel (e.g. CMake Tools looking up cmake) already see them. The
+            // activation below then refreshes them.
+            if (silent && currentEnv && this.isEnvironmentInstalled(workspaceRoot, currentEnv)) {
                 const cached = this._context.workspaceState.get<any>(EnvironmentManager.cachedEnvKey);
-                if (cached && cached.envName === offlineName && cached.envVars) {
-                    this.log(`Found cached environment for '${offlineName}'. Applying instantaneously.`);
+                if (cached && cached.envName === currentEnv && cached.envVars) {
+                    this.log(`Found cached environment for '${currentEnv}'. Applying instantaneously.`);
                     for (const key in cached.envVars) {
                         if (key === 'TERM' || key === 'TERMINFO' || key === 'TERMINFO_DIRS') { continue; } // Skip terminal vars
                         const value = cached.envVars[key];
@@ -510,7 +528,8 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
                 this.isUpdating = true;
                 try {
                     return await this._exec(cmd, {
-                        cwd: workspaceUri.fsPath
+                        cwd: workspaceUri.fsPath,
+                        env: this.getBaseEnvironment()
                     });
                 } finally {
                     // Small delay to let watcher debounce settle if it triggered
@@ -541,6 +560,7 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
 
             // Apply to VSCode environment
             const envUpdates = new Map<string, { value: string, op: 'replace' | 'prepend' | 'append' }>();
+            const appliedVars: { [key: string]: string } = {};
 
             for (const key in envVars) {
                 const value = envVars[key];
@@ -558,7 +578,14 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
 
                 this._context.environmentVariableCollection.replace(key, value);
                 process.env[key] = value;
+                appliedVars[key] = value;
             }
+
+            await this._context.workspaceState.update(EnvironmentManager.cachedEnvKey, {
+                envName: envName || 'default',
+                envVars: appliedVars,
+                timestamp: Date.now()
+            });
 
             if (!silent) {
                 const config = vscode.workspace.getConfiguration(brand.prefix);

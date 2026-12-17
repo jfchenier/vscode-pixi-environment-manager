@@ -64,6 +64,10 @@ node scripts/rebrand.mjs path/to/brand.json   # rewrites ./package.json
 npm test                                      # the Brand Test Suite checks package.json against the code
 ```
 
+The `brand` field can also set `statePrefix`: the prefix of the keys under which state is stored in the
+workspace (for example the cached environment). It defaults to `prefix`. A build that changes its `prefix` can
+keep its previous one there, so that state stored by earlier versions is still found after an update.
+
 Do not hard-code ids such as `'pixi.activate'` or `getConfiguration('pixi')` in `src/`: use `brandId('activate')`
 and `brand.prefix`. The Brand Test Suite fails on hard-coded ids and on `package.json` entries the code does not
 match.

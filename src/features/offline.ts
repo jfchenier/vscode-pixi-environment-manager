@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
 import { IPixiEnvironmentManager } from '../interfaces';
-import { brand, brandId } from '../brand';
+import { brand, brandId, brandStateKey } from '../brand';
 
 export class OfflineManager {
     // Helper accessors
@@ -305,9 +305,11 @@ export class OfflineManager {
             const scriptDir = path.dirname(scriptPath);
 
             // Sanitize environment for the Diff determination
-            const runEnv = { ...process.env };
-            // cachedEnvKey = brandId('cachedEnv')
-            const cached = this.envManager.getContext().workspaceState.get<any>(brandId('cachedEnv'));
+            // Start from the extension host's environment before any activation, so that variables applied by an
+            // earlier or cached activation are not in the baseline (the script would add PATH entries again).
+            const runEnv = this.envManager.getBaseEnvironment?.() ?? { ...process.env };
+            // cachedEnvKey = brandStateKey('cachedEnv')
+            const cached = this.envManager.getContext().workspaceState.get<any>(brandStateKey('cachedEnv'));
 
             if (cached && cached.envName === envName && cached.envVars) {
                 this.envManager.log('Sanitizing environment for diff calculation (removing cached vars from baseline).');
@@ -400,7 +402,7 @@ export class OfflineManager {
 
             // Save to Cache
             this.envManager.log(`Caching environment '${envName}'`);
-            await this.envManager.getContext().workspaceState.update(brandId('cachedEnv'), {
+            await this.envManager.getContext().workspaceState.update(brandStateKey('cachedEnv'), {
                 envName: envName,
                 envVars: envObj,
                 timestamp: Date.now()
