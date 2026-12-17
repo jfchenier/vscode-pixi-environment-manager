@@ -58,70 +58,34 @@ suite('Install Task Integration Test Suite', () => {
 
         const envManager = new EnvironmentManager(pixiManager, mockContext, outputChannel, mockExec);
 
-        // Mock window createTerminal
-        let terminalCreated = false;
-
-        // Spy on onDidOpenTerminal instead of creating spies on vscode.window.createTerminal
-
-        const terminalDisposable = vscode.window.onDidOpenTerminal(terminal => {
-            if (terminal.name.startsWith("Pixi Install")) {
-                terminalCreated = true;
-
-                // Since the code AWAITS the terminal closing, simulate closing it!
-                // Wait a tick, then close.
-                setTimeout(() => {
-                    // Cannot easily close it programmatically with fake exit code.
-                    // But strictly speaking, if the goal is just to verify it started, successful finish is not required.
-                }, 100);
-            }
-        });
-
-
         envManager.getWorkspaceFolderURI = () => vscode.Uri.file(sandboxDir);
         pixiManager.isPixiInstalled = async () => true;
         pixiManager.getPixiPath = () => 'pixi';
 
-        // Race the activate call.
-
-        // Could replace the runInstallInTerminal method on the instance for THIS test?
-        // No, need to test that it calls createTerminal.
-
-        // Let's modify the test to just check if createTerminal was called by monkey-patching VS Code? No.
-
-        // Best approach: Allow the test to timeout or mock vscode.window.createTerminal if possible.
-        // But difficult to do easily.
-
-        // Close the terminal from the test!
-
-        // Try to run it.
-
-        try {
-            // Rely on loop to kill the actual terminal if it appears.
-            const checkInterval = setInterval(() => {
-                const terms = vscode.window.terminals;
-                const pixiTerm = terms.find(t => t.name.includes("Install"));
-                if (pixiTerm) {
-                    terminalCreated = true;
-                    // Cannot set exit code locally.
-                    pixiTerm.dispose();
-                    clearInterval(checkInterval);
+        // Detect the install task itself: task terminal names are not stable across VS Code
+        // versions (1.150 opens the task terminal with an empty name).
+        const installStarted = new Promise<vscode.Task>(resolve => {
+            const disposable = vscode.tasks.onDidStartTask(e => {
+                const def = e.execution.task.definition;
+                if (def.type === 'pixi' && def.task === 'install') {
+                    disposable.dispose();
+                    e.execution.terminate();
+                    resolve(e.execution.task);
                 }
-            }, 200);
+            });
+        });
 
-            // Race against time
-            // Ensure install is forced
-            (envManager as any).doActivate("test", false, true);
+        // Force install. Not awaited: it waits for the task to end.
+        (envManager as any).doActivate("test", false, true);
 
-            // Allow some time
-            await new Promise(r => setTimeout(r, 5000));
+        const timeout = new Promise<undefined>(r => setTimeout(() => r(undefined), 8000));
+        const task = await Promise.race([installStarted, timeout]);
 
-            clearInterval(checkInterval);
-
-        } catch {
-        }
-
-        terminalDisposable.dispose();
-        assert.strictEqual(terminalCreated, true, 'Install terminal should have been created');
+        assert.ok(task, 'Install task should have been started');
+        assert.strictEqual(task.name, 'Install (test)');
+        const execution = task.execution as vscode.ShellExecution;
+        assert.ok(String(execution.commandLine ?? execution.command).includes('install -e'),
+            'Install task should install the requested environment');
     });
 
 

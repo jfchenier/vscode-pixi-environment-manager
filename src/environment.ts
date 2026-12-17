@@ -5,6 +5,7 @@ import { PixiManager } from './pixi';
 import { ScriptGenerator } from './features/scripts';
 import { OfflineManager } from './features/offline';
 import { IPixiEnvironmentManager } from './interfaces';
+import { parsePixiJson } from './pixiJson';
 
 export class EnvironmentManager implements IPixiEnvironmentManager {
     private _pixiManager: PixiManager;
@@ -13,6 +14,8 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
     private _outputChannel: vscode.OutputChannel | undefined;
     private _terminalListener: vscode.Disposable | undefined;
     private _statusBarItem: vscode.StatusBarItem;
+    // True when the last `pixi info --json` call failed, as opposed to listing no environments.
+    private _environmentDiscoveryFailed = false;
     private static readonly envStateKey = 'pixiSelectedEnvironment';
     private static readonly cachedEnvKey = 'pixi.cachedEnv';
     public isUpdating = false;
@@ -143,6 +146,7 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
     public async getEnvironments(): Promise<string[]> {
         const pixiPath = this._pixiManager.getPixiPath();
         const workspaceUri = this.getWorkspaceFolderURI();
+        this._environmentDiscoveryFailed = false;
         if (!pixiPath || !workspaceUri) { return []; }
 
         try {
@@ -150,7 +154,10 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
             const { stdout } = await this._exec(cmd, {
                 cwd: workspaceUri.fsPath
             });
-            const info = JSON.parse(stdout); // Need a type?
+            const { value: info, prefix } = parsePixiJson(stdout);
+            if (prefix) {
+                this.log(`Ignored non-JSON output of 'pixi info --json':\n${prefix}`);
+            }
             if (info.environments_info && Array.isArray(info.environments_info)) {
 
                 const config = vscode.workspace.getConfiguration('pixi');
@@ -179,7 +186,8 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
             }
             return [];
         } catch (e) {
-            console.error("Failed to get environments info", e);
+            this._environmentDiscoveryFailed = true;
+            this.log(`Failed to list environments with 'pixi info --json': ${e}`);
             return [];
         }
     }
@@ -398,6 +406,11 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
                 // 1. Try to use currently configured/saved environment
                 if (currentEnv && (envs.includes(currentEnv) || currentEnv === 'default')) {
                     selectedEnv = currentEnv;
+                } else if (currentEnv && this._environmentDiscoveryFailed) {
+                    // The environment list could not be read: keep the saved environment rather than
+                    // falling back to 'default'. Pixi reports it if it does not exist.
+                    this.log(`Environment list unavailable; activating saved environment '${currentEnv}'.`);
+                    selectedEnv = currentEnv;
                 }
             }
         }
@@ -513,7 +526,10 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
 
             let envVars: { [key: string]: string } = {};
             try {
-                const parsed = JSON.parse(stdout);
+                const { value: parsed, prefix } = parsePixiJson(stdout);
+                if (prefix) {
+                    this.log(`Ignored non-JSON output of 'pixi shell-hook --json':\n${prefix}`);
+                }
                 if (parsed.environment_variables) {
                     envVars = parsed.environment_variables;
                 }
