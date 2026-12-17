@@ -2,6 +2,7 @@
 import * as vscode from 'vscode';
 import { PixiManager } from './pixi';
 import { EnvironmentManager } from './environment';
+import { parsePixiJson } from './pixiJson';
 
 interface PixiTaskDefinition extends vscode.TaskDefinition {
     type: 'pixi';
@@ -64,13 +65,11 @@ export class PixiTaskProvider implements vscode.TaskProvider {
             const command = `"${pixiPath}" task list --json`;
             const { stdout } = await this.exec(command, { cwd: this.workspaceRoot });
 
-            // Clean output (remove warnings)
-            const jsonStart = stdout.indexOf('[');
-            if (jsonStart === -1) {
-                return [];
+            // stdout can carry text before the JSON (e.g. the AMD HIP runtime's "HIP Library Path" line)
+            const { value: envs, prefix } = parsePixiJson<PixiEnvJson[]>(stdout);
+            if (prefix) {
+                this.environmentManager.log(`Ignored non-JSON output of 'pixi task list --json':\n${prefix}`);
             }
-            const jsonStr = stdout.substring(jsonStart);
-            const envs: PixiEnvJson[] = JSON.parse(jsonStr);
 
             const config = vscode.workspace.getConfiguration('pixi');
             const ignoredPatterns = config.get<string[]>('ignoredEnvironments', []);
