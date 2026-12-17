@@ -1,7 +1,7 @@
 import * as assert from 'assert';
 import * as fs from 'fs';
 import * as path from 'path';
-import { brand, brandId } from '../../brand';
+import { brand, brandId, brandStateKey } from '../../brand';
 
 // Keeps package.json and the code in step, so that a rebranded build (a different "brand" field and
 // contribution ids in package.json) cannot ship with ids that the code or the manifest no longer match.
@@ -46,6 +46,10 @@ suite('Brand Test Suite', () => {
     test('brand is read from package.json', () => {
         assert.deepStrictEqual(brand, pkg.brand);
         assert.strictEqual(brandId('activate'), `${pkg.brand.prefix}.activate`);
+    });
+
+    test('state keys use statePrefix when set, the brand prefix otherwise', () => {
+        assert.strictEqual(brandStateKey('cachedEnv'), `${pkg.brand.statePrefix ?? pkg.brand.prefix}.cachedEnv`);
     });
 
     test('every contributed command, setting and task type uses the brand prefix', () => {

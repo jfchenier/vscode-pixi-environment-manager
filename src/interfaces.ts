@@ -6,6 +6,8 @@ export interface IPixiEnvironmentManager {
     getPixiManager(): PixiManager;
     getContext(): vscode.ExtensionContext;
     log(message: string): void;
+    /** The extension host's environment before any activation (optional: test doubles may omit it). */
+    getBaseEnvironment?(): NodeJS.ProcessEnv;
 
     // Execute command utility
     exec(command: string, options?: any): Promise<{ stdout: string, stderr: string }>;

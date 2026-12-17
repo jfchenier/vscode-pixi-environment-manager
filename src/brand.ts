@@ -14,6 +14,12 @@ export interface Brand {
     label: string;
     /** Name of the output channel. */
     outputChannel: string;
+    /**
+     * Prefix of the keys under which state is stored in the workspace (see `brandStateKey`). Defaults to
+     * `prefix`. A build that changes `prefix` can set it to its previous prefix, so that state stored by
+     * earlier versions is still found after an update.
+     */
+    statePrefix?: string;
 }
 
 const DEFAULT_BRAND: Brand = { prefix: 'pixi', label: 'Pixi', outputChannel: 'Pixi' };
@@ -29,4 +35,9 @@ export const brand: Brand = loadBrand();
 /** A command id, settings key or context key: `brandId('activate')` is "pixi.activate". */
 export function brandId(name: string): string {
     return `${brand.prefix}.${name}`;
+}
+
+/** A workspace-state key: `brandStateKey('cachedEnv')` is "pixi.cachedEnv" unless `statePrefix` is set. */
+export function brandStateKey(name: string): string {
+    return `${brand.statePrefix ?? brand.prefix}.${name}`;
 }
