@@ -890,4 +890,88 @@ suite('Environment Manager Test Suite', () => {
         assert.strictEqual(updateCalled, true, 'Should update pixi');
         assert.strictEqual(installCalled, true, 'Should proceed with activation');
     });
+
+    // On Windows machines with an AMD Radeon driver, the HIP runtime loaded by Pixi (>= 0.82.0) for
+    // `__amdgpu` detection prints this line on stdout before the JSON (ROCm/TheRock#1118).
+    const HIP_LINE = 'HIP Library Path: C:\\Windows\\System32\\amdhip64_7.dll';
+
+    function makeSavedEnvContext(savedEnv: string, envVars: Map<string, string>): any {
+        return {
+            environmentVariableCollection: {
+                replace: (key: string, value: string) => { envVars.set(key, value); },
+                clear: () => { },
+                persistent: true
+            },
+            workspaceState: {
+                get: (key: string) => (key === 'pixiSelectedEnvironment' ? savedEnv : undefined),
+                update: () => Promise.resolve()
+            },
+            subscriptions: []
+        };
+    }
+
+    class AmdTestEnvironmentManager extends MockedEnvironmentManager {
+        public override getWorkspaceFolderURI(): vscode.Uri {
+            return vscode.Uri.file('/mock/workspace');
+        }
+    }
+
+    test('autoActivate activates the saved environment when Pixi prints the AMD HIP line before its JSON', async () => {
+        const envVars = new Map<string, string>();
+        const shellHookCommands: string[] = [];
+
+        const mockExec = async (cmd: string) => {
+            if (cmd.includes('info --json')) {
+                return {
+                    stdout: `${HIP_LINE}\r\n${JSON.stringify({ environments_info: [{ name: 'default' }, { name: 'my-env' }] })}\r\n`,
+                    stderr: ''
+                };
+            }
+            if (cmd.includes('shell-hook')) {
+                shellHookCommands.push(cmd);
+                return {
+                    stdout: `${HIP_LINE}\r\n${JSON.stringify({
+                        environment_variables: { CONDA_PREFIX: '/mock/workspace/.pixi/envs/my-env', PATH: '/x' }
+                    })}\r\n`,
+                    stderr: ''
+                };
+            }
+            return { stdout: '', stderr: '' };
+        };
+
+        const envManager = new AmdTestEnvironmentManager(
+            new MockPixiManager(), makeSavedEnvContext('my-env', envVars), undefined, mockExec);
+        await envManager.autoActivate();
+
+        assert.strictEqual(shellHookCommands.length, 1, 'shell-hook should run once');
+        assert.ok(shellHookCommands[0].includes('-e "my-env"'), `should activate my-env, ran: ${shellHookCommands[0]}`);
+        assert.strictEqual(envVars.get('CONDA_PREFIX'), '/mock/workspace/.pixi/envs/my-env');
+    });
+
+    test('activate keeps the saved environment when the environment list cannot be read', async () => {
+        const envVars = new Map<string, string>();
+        const shellHookCommands: string[] = [];
+
+        const mockExec = async (cmd: string) => {
+            if (cmd.includes('info --json')) {
+                return { stdout: 'unexpected output, no JSON', stderr: '' };
+            }
+            if (cmd.includes('shell-hook')) {
+                shellHookCommands.push(cmd);
+                return {
+                    stdout: JSON.stringify({ environment_variables: { CONDA_PREFIX: '/mock/workspace/.pixi/envs/my-env' } }),
+                    stderr: ''
+                };
+            }
+            return { stdout: '', stderr: '' };
+        };
+
+        const envManager = new AmdTestEnvironmentManager(
+            new MockPixiManager(), makeSavedEnvContext('my-env', envVars), undefined, mockExec);
+        await envManager.activate(true);
+
+        assert.strictEqual(shellHookCommands.length, 1, 'shell-hook should run once');
+        assert.ok(shellHookCommands[0].includes('-e "my-env"'), `should not fall back to default, ran: ${shellHookCommands[0]}`);
+        assert.strictEqual(envVars.get('CONDA_PREFIX'), '/mock/workspace/.pixi/envs/my-env');
+    });
 });
