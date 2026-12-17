@@ -34,6 +34,7 @@ const { EnvironmentManager } = proxyquire('../../environment', {
 
 // Import PixiManager normally
 import { PixiManager } from '../../pixi';
+import { brand } from '../../brand';
 
 class MockPixiManager extends PixiManager {
     public override async isPixiInstalled(): Promise<boolean> {
@@ -199,7 +200,7 @@ suite('Environment Manager Test Suite', () => {
         (envManager as any)._exec = mockExec;
 
         // Ensure config is false initially
-        const config = vscode.workspace.getConfiguration('pixi');
+        const config = vscode.workspace.getConfiguration(brand.prefix);
         await config.update('showDefaultEnvironment', false, vscode.ConfigurationTarget.Global);
 
         // Test Default (False)
@@ -257,7 +258,7 @@ suite('Environment Manager Test Suite', () => {
         (envManager as any)._exec = mockExec;
 
         // Ensure config is false
-        const config = vscode.workspace.getConfiguration('pixi');
+        const config = vscode.workspace.getConfiguration(brand.prefix);
         await config.update('showDefaultEnvironment', false, vscode.ConfigurationTarget.Global);
 
         // Test Default (False) but ONLY default env exists
@@ -435,7 +436,7 @@ suite('Environment Manager Test Suite', () => {
         const originalGetConfig = vscode.workspace.getConfiguration;
         // @ts-expect-error: Mock implementation doesn't match full VS Code API surface
         vscode.workspace.getConfiguration = (section: string) => {
-            if (section === 'pixi') {
+            if (section === brand.prefix) {
                 return {
                     get: (key: string, def?: any) => {
                         if (key === 'defaultEnvironment') { return 'prod'; }
@@ -501,7 +502,7 @@ suite('Environment Manager Test Suite', () => {
         const originalGetConfig2 = vscode.workspace.getConfiguration;
         // @ts-expect-error: Mock implementation doesn't match full VS Code API surface
         vscode.workspace.getConfiguration = (section: string) => {
-            if (section === 'pixi') {
+            if (section === brand.prefix) {
                 return {
                     get: (key: string, def?: any) => {
                         if (key === 'defaultEnvironment') { return 'prod'; }
@@ -560,7 +561,7 @@ suite('Environment Manager Test Suite', () => {
         const originalGetConfig = vscode.workspace.getConfiguration;
         // @ts-expect-error: Mock implementation
         vscode.workspace.getConfiguration = (section: string) => {
-            if (section === 'pixi') {
+            if (section === brand.prefix) {
                 return {
                     get: (key: string, def?: any) => {
                         if (key === 'showDefaultEnvironment') { return true; }
@@ -638,7 +639,7 @@ suite('Environment Manager Test Suite', () => {
         const originalGetConfig = vscode.workspace.getConfiguration;
         // @ts-expect-error: Mock implementation
         vscode.workspace.getConfiguration = (section: string) => {
-            if (section === 'pixi') {
+            if (section === brand.prefix) {
                 return {
                     get: (key: string, def?: any) => {
                         if (key === 'defaultEnvironment') { return 'prod'; }
@@ -695,7 +696,7 @@ suite('Environment Manager Test Suite', () => {
         // Stub getConfiguration
         const originalGetConfig = vscode.workspace.getConfiguration;
         (vscode.workspace as any).getConfiguration = (section: string) => {
-            if (section === 'pixi') {
+            if (section === brand.prefix) {
                 return {
                     get: (key: string, def?: any) => {
                         if (key === 'showDefaultEnvironment') { return false; }

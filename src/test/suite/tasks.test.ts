@@ -2,6 +2,7 @@ import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { PixiTaskProvider } from '../../tasks';
 import { PixiManager } from '../../pixi';
+import { brand } from '../../brand';
 // Mock PixiManager
 class MockPixiManager extends PixiManager {
     constructor() {
@@ -198,7 +199,7 @@ suite('Pixi Task Provider Test Suite', () => {
         const originalGetConfig = vscode.workspace.getConfiguration;
         // @ts-expect-error: Mock implementation
         vscode.workspace.getConfiguration = (section: string) => {
-            if (section === 'pixi') {
+            if (section === brand.prefix) {
                 return {
                     get: (key: string, def?: any) => {
                         if (key === 'ignoredEnvironments') {return ['ignored_.*'];}

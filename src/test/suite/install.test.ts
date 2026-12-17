@@ -5,6 +5,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import { EnvironmentManager } from '../../environment';
 import { PixiManager } from '../../pixi';
+import { brand } from '../../brand';
 
 // Mock exec
 const mockExec = async (cmd: string, opts: any) => {
@@ -67,7 +68,7 @@ suite('Install Task Integration Test Suite', () => {
         const installStarted = new Promise<vscode.Task>(resolve => {
             const disposable = vscode.tasks.onDidStartTask(e => {
                 const def = e.execution.task.definition;
-                if (def.type === 'pixi' && def.task === 'install') {
+                if (def.type === brand.prefix && def.task === 'install') {
                     disposable.dispose();
                     e.execution.terminate();
                     resolve(e.execution.task);

@@ -3,9 +3,10 @@ import * as vscode from 'vscode';
 import { PixiManager } from './pixi';
 import { EnvironmentManager } from './environment';
 import { parsePixiJson } from './pixiJson';
+import { brand } from './brand';
 
 interface PixiTaskDefinition extends vscode.TaskDefinition {
-    type: 'pixi';
+    type: string;
     task: string;
     environment?: string;
 }
@@ -26,7 +27,7 @@ interface PixiEnvJson {
 }
 
 export class PixiTaskProvider implements vscode.TaskProvider {
-    static readonly PixiType = 'pixi' as const;
+    static readonly PixiType = brand.prefix;
     private pixiPromise: Thenable<vscode.Task[]> | undefined = undefined;
 
     constructor(private workspaceRoot: string, private pixiManager: PixiManager, private environmentManager: EnvironmentManager) { }
@@ -71,7 +72,7 @@ export class PixiTaskProvider implements vscode.TaskProvider {
                 this.environmentManager.log(`Ignored non-JSON output of 'pixi task list --json':\n${prefix}`);
             }
 
-            const config = vscode.workspace.getConfiguration('pixi');
+            const config = vscode.workspace.getConfiguration(brand.prefix);
             const ignoredPatterns = config.get<string[]>('ignoredEnvironments', []);
             const currentEnv = this.environmentManager.getCurrentEnvName();
 

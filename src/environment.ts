@@ -6,6 +6,7 @@ import { ScriptGenerator } from './features/scripts';
 import { OfflineManager } from './features/offline';
 import { IPixiEnvironmentManager } from './interfaces';
 import { parsePixiJson } from './pixiJson';
+import { brand, brandId } from './brand';
 
 export class EnvironmentManager implements IPixiEnvironmentManager {
     private _pixiManager: PixiManager;
@@ -17,7 +18,7 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
     // True when the last `pixi info --json` call failed, as opposed to listing no environments.
     private _environmentDiscoveryFailed = false;
     private static readonly envStateKey = 'pixiSelectedEnvironment';
-    private static readonly cachedEnvKey = 'pixi.cachedEnv';
+    private static readonly cachedEnvKey = brandId('cachedEnv');
     public isUpdating = false;
     private isChecking = false;
 
@@ -41,7 +42,7 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
 
         // Initialize Status Bar Item
         this._statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
-        this._statusBarItem.command = 'pixi.activate'; // Click to switch/activate
+        this._statusBarItem.command = brandId('activate'); // Click to switch/activate
         this._context.subscriptions.push(this._statusBarItem);
 
         // Initial Context Check
@@ -83,11 +84,11 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
             const hasPixiDir = fs.existsSync(pixiDir);
             const hasToml = fs.existsSync(tomlPath);
 
-            vscode.commands.executeCommand('setContext', 'pixi.hasPixiDirectory', hasPixiDir);
-            vscode.commands.executeCommand('setContext', 'pixi.hasProjectManifest', hasToml);
+            vscode.commands.executeCommand('setContext', brandId('hasPixiDirectory'), hasPixiDir);
+            vscode.commands.executeCommand('setContext', brandId('hasProjectManifest'), hasToml);
 
             this._pixiManager.isPixiInstalled().then(isInstalled => {
-                vscode.commands.executeCommand('setContext', 'pixi.isPixiInstalled', isInstalled);
+                vscode.commands.executeCommand('setContext', brandId('isPixiInstalled'), isInstalled);
             });
         }
     }
@@ -95,10 +96,10 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
     public updateStatusBar(envName?: string) {
         if (envName) {
             this._statusBarItem.text = `$(terminal) ${envName}`;
-            this._statusBarItem.tooltip = `Pixi Environment: ${envName}`;
+            this._statusBarItem.tooltip = `${brand.label} Environment: ${envName}`;
         } else {
             this._statusBarItem.text = `$(terminal) Pixi`;
-            this._statusBarItem.tooltip = `Click to Activate or Create Pixi Environment`;
+            this._statusBarItem.tooltip = `Click to Activate or Create ${brand.label} Environment`;
         }
         this._statusBarItem.show();
     }
@@ -160,7 +161,7 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
             }
             if (info.environments_info && Array.isArray(info.environments_info)) {
 
-                const config = vscode.workspace.getConfiguration('pixi');
+                const config = vscode.workspace.getConfiguration(brand.prefix);
                 const showDefault = config.get<boolean>('showDefaultEnvironment', false);
                 const ignoredPatterns = config.get<string[]>('ignoredEnvironments', []);
 
@@ -178,7 +179,7 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
                             try {
                                 if (new RegExp(pattern).test(n)) { return false; }
                             } catch {
-                                console.warn(`Invalid regex in pixi.ignoredEnvironments: ${pattern}`);
+                                console.warn(`Invalid regex in ${brandId('ignoredEnvironments')}: ${pattern}`);
                             }
                         }
                         return true;
@@ -208,14 +209,14 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
                     savedEnv = undefined;
                     // Clear persistent state immediately so subsequent logic behaves as if fresh.
                     await this._context.workspaceState.update(EnvironmentManager.envStateKey, undefined);
-                    vscode.commands.executeCommand('setContext', 'pixi.isEnvironmentActive', false);
+                    vscode.commands.executeCommand('setContext', brandId('isEnvironmentActive'), false);
                 }
             }
         }
 
         // If no saved environment from a previous session (or overridden), check user configuration
         if (!savedEnv) {
-            const config = vscode.workspace.getConfiguration('pixi');
+            const config = vscode.workspace.getConfiguration(brand.prefix);
             const defaultEnv = config.get<string>('defaultEnvironment');
             this.log(`AutoActivate: Configured default is '${defaultEnv}'`);
 
@@ -251,7 +252,7 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
 
         // Just in case no environment is saved/found, ensure context is false
         if (!savedEnv) {
-            vscode.commands.executeCommand('setContext', 'pixi.isEnvironmentActive', false);
+            vscode.commands.executeCommand('setContext', brandId('isEnvironmentActive'), false);
         }
 
         if (savedEnv) {
@@ -267,14 +268,14 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
 
     public getCurrentEnvName(): string | undefined {
         const savedEnv = this._context.workspaceState.get<string>(EnvironmentManager.envStateKey);
-        const config = vscode.workspace.getConfiguration('pixi');
+        const config = vscode.workspace.getConfiguration(brand.prefix);
         const defaultEnv = config.get<string>('environment', 'default');
         return savedEnv || defaultEnv;
     }
 
     public async activate(silent: boolean = false, forceEnv?: string): Promise<void> {
         // Check for Offline Mode
-        const config = vscode.workspace.getConfiguration('pixi');
+        const config = vscode.workspace.getConfiguration(brand.prefix);
         const offlineName = config.get<string>('offlineEnvironmentName', 'env');
         const workspaceRoot = this.getWorkspaceFolderURI()?.fsPath;
 
@@ -396,7 +397,7 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
                     selectedEnv = envs[0];
                 } else {
                     const pick = await vscode.window.showQuickPick(envs, {
-                        placeHolder: 'Select Pixi Environment to Activate'
+                        placeHolder: `Select ${brand.label} Environment to Activate`
                     });
                     if (!pick) { return; }
                     selectedEnv = pick;
@@ -471,11 +472,11 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
         }
 
         if (!silent) {
-            const config = vscode.workspace.getConfiguration('pixi');
+            const config = vscode.workspace.getConfiguration(brand.prefix);
             const autoReload = config.get<boolean>('autoReload');
             if (autoReload) {
                 const action = forceInstall ? "Creating" : "Activating";
-                vscode.window.showInformationMessage(`Pixi: ${action} environment... (Auto-reloading)`);
+                vscode.window.showInformationMessage(`${brand.label}: ${action} environment... (Auto-reloading)`);
             }
         }
 
@@ -499,7 +500,7 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
 
             // Show progress
             const location = silent ? vscode.ProgressLocation.Window : vscode.ProgressLocation.Notification;
-            const title = "Activating Pixi Environment (syncing)...";
+            const title = `Activating ${brand.label} Environment (syncing)...`;
 
             const { stdout, stderr } = await vscode.window.withProgress({
                 location,
@@ -560,10 +561,10 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
             }
 
             if (!silent) {
-                const config = vscode.workspace.getConfiguration('pixi');
+                const config = vscode.workspace.getConfiguration(brand.prefix);
                 const autoReload = config.get<boolean>('autoReload');
 
-                vscode.window.showInformationMessage(`Pixi environment '${envName || 'default'}' activated.`);
+                vscode.window.showInformationMessage(`${brand.label} environment '${envName || 'default'}' activated.`);
 
                 if (autoReload) {
                     vscode.window.showInformationMessage("Reloading window to apply changes...");
@@ -584,9 +585,9 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
                     this._context.environmentVariableCollection.prepend('PROMPT_COMMAND', `if [ -n "$PIXI_ACTIVATION_MSG" ]; then echo "$PIXI_ACTIVATION_MSG"; unset PIXI_ACTIVATION_MSG; fi; `);
                 }
             } else {
-                console.log('Pixi environment activated silently.');
+                console.log(`${brand.label} environment activated silently.`);
             }
-            vscode.commands.executeCommand('setContext', 'pixi.isEnvironmentActive', true);
+            vscode.commands.executeCommand('setContext', brandId('isEnvironmentActive'), true);
 
         } catch (e: any) {
             if (!silent) {
@@ -643,7 +644,7 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
     public async runInstallInTerminal(pixiPath: string, workspaceUri: vscode.Uri, envName?: string): Promise<void> {
         return new Promise<void>((resolve, reject) => {
             const taskDefinition = {
-                type: 'pixi',
+                type: brand.prefix,
                 task: 'install'
             };
 
@@ -696,7 +697,7 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
         await this._context.workspaceState.update(EnvironmentManager.envStateKey, undefined);
         await this._context.workspaceState.update(EnvironmentManager.cachedEnvKey, undefined);
 
-        const config = vscode.workspace.getConfiguration('pixi');
+        const config = vscode.workspace.getConfiguration(brand.prefix);
         const offlineName = config.get<string>('offlineEnvironmentName', 'env');
         const currentConfigEnv = config.get<string>('environment');
 
@@ -726,7 +727,7 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
             this._terminalListener.dispose();
             this._terminalListener = undefined;
         }
-        vscode.commands.executeCommand('setContext', 'pixi.isEnvironmentActive', false);
+        vscode.commands.executeCommand('setContext', brandId('isEnvironmentActive'), false);
         this.updateStatusBar(undefined);
     }
 
@@ -756,7 +757,7 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
         const workspaceUri = this.getWorkspaceFolderURI();
         if (!workspaceUri) { return false; }
 
-        const config = vscode.workspace.getConfiguration('pixi');
+        const config = vscode.workspace.getConfiguration(brand.prefix);
         if (config.get<boolean>('disableConfigChangePrompt')) {
             return false;
         }
@@ -802,7 +803,7 @@ export class EnvironmentManager implements IPixiEnvironmentManager {
             if (silent) { return false; }
 
             const selection = await vscode.window.showInformationMessage(
-                "Pixi environment is out of sync. Do you want to update?",
+                `${brand.label} environment is out of sync. Do you want to update?`,
                 "Yes", "No", "Never ask again"
             );
 

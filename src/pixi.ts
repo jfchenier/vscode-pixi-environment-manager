@@ -7,6 +7,7 @@ import * as http from 'http';
 
 import { exec } from 'child_process';
 import { promisify } from 'util';
+import { brand } from './brand';
 
 const execAsync = promisify(exec);
 
@@ -79,12 +80,12 @@ export class PixiManager {
 
     private log(message: string) {
         if (this._outputChannel) {
-            this._outputChannel.appendLine(`[PixiManager] ${message}`);
+            this._outputChannel.appendLine(`[${brand.label}Manager] ${message}`);
         }
     }
 
     public getPixiPath(): string | undefined {
-        const config = vscode.workspace.getConfiguration('pixi');
+        const config = vscode.workspace.getConfiguration(brand.prefix);
         const useSystem = config.get<boolean>('useSystemPixi', false);
 
         if (useSystem) {
@@ -128,7 +129,7 @@ export class PixiManager {
         }
 
         this._systemCheckPromise = (async () => {
-            const config = vscode.workspace.getConfiguration('pixi');
+            const config = vscode.workspace.getConfiguration(brand.prefix);
             const inspect = config.inspect<boolean>('useSystemPixi');
 
             // If the user has explicitly set this value (Global, Workspace, or Folder), respect it and do NOT prompt.
@@ -194,7 +195,7 @@ export class PixiManager {
         }
 
         // Check if supposed to be using system pixi
-        const config = vscode.workspace.getConfiguration('pixi');
+        const config = vscode.workspace.getConfiguration(brand.prefix);
         if (config.get<boolean>('useSystemPixi')) {
             const selection = await vscode.window.showErrorMessage(
                 "System Pixi executable not found. Would you like to disable the 'Use System Pixi' setting and install Pixi locally?",
@@ -288,7 +289,7 @@ export class PixiManager {
         await execAsync(`"${pixi}" install`, { cwd: this._workspaceUri.fsPath });
     }
     public async checkUpdate(context: vscode.ExtensionContext): Promise<void> {
-        const config = vscode.workspace.getConfiguration('pixi');
+        const config = vscode.workspace.getConfiguration(brand.prefix);
         if (!config.get<boolean>('checkUpdates', true)) {
             return;
         }
